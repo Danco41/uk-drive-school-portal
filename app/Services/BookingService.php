@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Booking;
-use App\Models\BookingSession;
 use App\Models\LessonType;
 use App\Models\User;
 use Carbon\Carbon;
@@ -12,21 +11,6 @@ use Illuminate\Validation\ValidationException;
 
 class BookingService
 {
-    public function __construct(
-        private InstructorAvailabilityService $availabilityService
-    ) {
-    }
-
-    /**
-     * Create a booking containing one or more lesson sessions.
-     *
-     * Each session must contain:
-     * - lesson_type_id
-     * - starts_at
-     *
-     * The preferred instructor is optional.
-     * If null, the system selects an available instructor.
-     */
     public function createBooking(
         User $student,
         array $sessions,
@@ -57,31 +41,22 @@ class BookingService
             $preferredInstructorId,
             $notes
         ) {
-            /*
-             * Lock active instructor records.
-             * Concurrent booking transactions must wait before
-             * assigning sessions to these instructors.
-             */
-            $instructors = User::query()
-                ->where('role', 'instructor')
-                ->where('is_active', true)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
-
+            // A preferred instructor is a preference, not an assignment.
             if ($preferredInstructorId !== null) {
-                $instructors = $instructors
-                    ->where('id', $preferredInstructorId)
-                    ->values();
+                $validInstructor = User::query()
+                    ->whereKey($preferredInstructorId)
+                    ->where('role', 'instructor')
+                    ->where('is_active', true)
+                    ->exists();
 
-                if ($instructors->isEmpty()) {
+                if (! $validInstructor) {
                     throw ValidationException::withMessages([
-                        'instructor' => 'The selected instructor is unavailable or inactive.',
+                        'instructor' =>
+                            'The selected instructor is unavailable or inactive.',
                     ]);
                 }
             }
 
-            // Prepare sessions and calculate the total from database prices.
             $preparedSessions = [];
             $totalInKobo = 0;
 
@@ -126,6 +101,20 @@ class BookingService
                     ]);
                 }
 
+                // Prevent overlapping sessions in this same booking.
+                foreach ($preparedSessions as $existing) {
+                    $overlaps =
+                        $startsAt->lt($existing['ends_at']) &&
+                        $endsAt->gt($existing['starts_at']);
+
+                    if ($overlaps) {
+                        throw ValidationException::withMessages([
+                            "sessions.{$index}.starts_at" =>
+                                'Sessions in the same booking cannot overlap.',
+                        ]);
+                    }
+                }
+
                 $priceInKobo = (int) round(
                     (float) $lesson->price_gbp * 100
                 );
@@ -147,7 +136,6 @@ class BookingService
                 ]);
             }
 
-            // Create the parent booking with a 15-minute payment hold.
             $booking = Booking::create([
                 'student_id' => $student->id,
                 'preferred_instructor_id' => $preferredInstructorId,
@@ -164,33 +152,11 @@ class BookingService
                 'notes' => $notes,
             ]);
 
-            // Assign an available instructor to each session.
+            // Instructor allocation happens only after admin payment approval.
             foreach ($preparedSessions as $prepared) {
-                $assignedInstructor = null;
-
-                foreach ($instructors as $instructor) {
-                    $isAvailable = $this->availabilityService->isAvailable(
-                        $instructor,
-                        $prepared['starts_at'],
-                        $prepared['ends_at']
-                    );
-
-                    if ($isAvailable) {
-                        $assignedInstructor = $instructor;
-                        break;
-                    }
-                }
-
-                if (! $assignedInstructor) {
-                    throw ValidationException::withMessages([
-                        'sessions' =>
-                            'No available instructor can take one of your selected lesson sessions. Please choose another time.',
-                    ]);
-                }
-
                 $booking->sessions()->create([
                     'lesson_type_id' => $prepared['lesson']->id,
-                    'instructor_id' => $assignedInstructor->id,
+                    'instructor_id' => null,
                     'starts_at' => $prepared['starts_at'],
                     'ends_at' => $prepared['ends_at'],
                     'duration_minutes' =>
