@@ -33,6 +33,7 @@ class BookingHistoryController extends Controller
             'preferredInstructor',
             'sessions.lessonType',
             'sessions.instructor',
+            'sessions.rescheduleRequests',
         ]);
 
         return view('student.bookings.show', compact('booking'));

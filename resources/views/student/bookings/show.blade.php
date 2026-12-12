@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -17,6 +18,7 @@
         .rejected,.failed { background:#fee2e2; color:#991b1b; }
         .default { background:#e2e8f0; color:#334155; }
         .session { border:1px solid #e5eaf0; border-radius:10px; padding:18px; margin-bottom:15px; }
+        .history-item { border-left:3px solid #1769aa; padding:10px 14px; margin-top:12px; background:#f8fafc; }
     </style>
 </head>
 <body>
@@ -99,6 +101,25 @@
                 $decisionClass = $decision === 'approved'
                     ? 'approved'
                     : ($decision === 'rejected' ? 'rejected' : 'pending');
+
+                $pendingReschedule = $session->rescheduleRequests
+                    ->whereIn('status', [
+                        'awaiting_payment',
+                        'payment_pending',
+                        'paid_pending_approval',
+                    ])
+                    ->isNotEmpty();
+
+                $eligibleForReschedule =
+                    $booking->payment_status === 'paid' &&
+                    $session->starts_at->isFuture() &&
+                    ! in_array($session->status, [
+                        'completed',
+                        'cancelled',
+                        'payment_rejected',
+                        'rejected',
+                    ], true) &&
+                    ! $pendingReschedule;
             @endphp
 
             <div class="session">
@@ -153,6 +174,60 @@
                     </div>
                 @endif
 
+                @if($session->rescheduleRequests->isNotEmpty())
+                    <div class="mt-3">
+                        <strong>Rescheduling History</strong>
+
+                        @foreach($session->rescheduleRequests->sortByDesc('created_at') as $reschedule)
+                            <div class="history-item">
+                                <div class="d-flex justify-content-between flex-wrap gap-2">
+                                    <strong>Request #{{ $reschedule->id }}</strong>
+                                    <span class="status
+                                        {{ $reschedule->status === 'approved' ? 'approved' :
+                                            (in_array($reschedule->status, ['rejected', 'payment_rejected']) ? 'rejected' : 'pending') }}">
+                                        {{ ucfirst(str_replace('_', ' ', $reschedule->status)) }}
+                                    </span>
+                                </div>
+
+                                <small class="d-block mt-2">
+                                    Requested new date:
+                                    {{ $reschedule->new_starts_at->format('d F Y, h:i A') }}
+                                </small>
+
+                                <small class="d-block">
+                                    Fee: {{ $reschedule->currency }}
+                                    {{ number_format((float)$reschedule->fee_amount, 2) }}
+                                </small>
+
+                                @if(in_array($reschedule->status, ['awaiting_payment', 'payment_pending']))
+                                    <a href="{{ route('student.reschedules.payment', $reschedule) }}"
+                                       class="btn btn-sm btn-outline-primary mt-2">
+                                        Continue Fee Payment
+                                    </a>
+                                @endif
+
+                                @if($reschedule->decision_reason)
+                                    <small class="d-block text-danger mt-2">
+                                        Decision: {{ $reschedule->decision_reason }}
+                                    </small>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if($eligibleForReschedule)
+                    <div class="mt-3">
+                        <a href="{{ route('student.reschedules.create', $session) }}"
+                           class="btn btn-outline-primary">
+                            Reschedule Lesson
+                        </a>
+                    </div>
+                @elseif($pendingReschedule)
+                    <div class="alert alert-info mt-3 mb-0">
+                        A rescheduling request is already being processed for this lesson.
+                    </div>
+                @endif
             </div>
 
         @empty

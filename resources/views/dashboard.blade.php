@@ -288,23 +288,20 @@
                 <i class="bi bi-calendar-plus"></i> Book a Lesson
             </a>
 
-            <a href="{{ route('student.bookings.index') }}" class="quick-link">
-                <span>📋</span>
-                <span>My Bookings</span>
+            <a href="{{ route('student.bookings.index') }}">
+                <i class="bi bi-journal-text"></i> My Bookings
             </a>
 
-            <a href="{{ route('student.notifications.index') }}" class="quick-link">
-                <span>🔔</span>
-                <span>Notifications</span>
+            <a href="{{ route('student.notifications.index') }}">
+                <i class="bi bi-bell"></i> Notifications
             </a>
 
             <a href="#upcoming-lessons">
                 <i class="bi bi-car-front"></i> Upcoming Lessons
             </a>
 
-            <a href="{{ route('student.profile.edit') }}" class="quick-link">
-                <span>👤</span>
-                <span>My Profile</span>
+            <a href="{{ route('student.profile.edit') }}">
+                <i class="bi bi-person"></i> My Profile
             </a>
 
         @elseif($isAdmin)
@@ -323,6 +320,26 @@
 
             <a href="{{ route('admin.lessons.index') }}">
                 <i class="bi bi-car-front"></i> Lesson Management
+            </a>
+
+            <a href="{{ route('admin.payments.index') }}">
+                <i class="bi bi-shield-check"></i> Payment Verification
+            </a>
+
+            <a href="{{ route('admin.payments.settings') }}">
+                <i class="bi bi-credit-card"></i> Payment Settings
+            </a>
+
+            <a href="{{ route('admin.payments.index') }}">
+                <i class="bi bi-calendar-check"></i> Lesson Bookings
+            </a>
+
+            <a href="{{ route('admin.reschedule-fee-bands.index') }}">
+                <i class="bi bi-cash-coin"></i> Rescheduling Fee Bands
+            </a>
+
+            <a href="{{ route('admin.reschedules.index') }}">
+                <i class="bi bi-calendar2-range"></i> Rescheduling Requests
             </a>
 
         @elseif($isInstructor)
@@ -605,10 +622,6 @@
 
     @elseif($isAdmin)
 
-        @php
-            $studentCount = $studentCount ?? 0;
-        @endphp
-
         <h3 class="fw-bold mb-2">Welcome, {{ $currentUser->name }}!</h3>
         <p class="text-muted mb-4">Here's an overview of your driving school portal.</p>
 
@@ -678,15 +691,30 @@
                         <span class="badge bg-success">Manage</span>
                     </a>
 
-                    <div class="quick-link">
-                        <span><i class="bi bi-calendar-check me-2"></i> Lesson Bookings</span>
-                        <span class="badge bg-secondary">In Development</span>
-                    </div>
+                    <a href="{{ route('admin.payments.index') }}" class="quick-link">
+                        <span><i class="bi bi-shield-check me-2"></i> Payment Verification</span>
+                        <span class="badge bg-warning text-dark">Review</span>
+                    </a>
 
-                    <div class="quick-link">
-                        <span><i class="bi bi-credit-card me-2"></i> Payments</span>
-                        <span class="badge bg-secondary">In Development</span>
-                    </div>
+                    <a href="{{ route('admin.payments.settings') }}" class="quick-link">
+                        <span><i class="bi bi-credit-card me-2"></i> Payment Settings</span>
+                        <span class="badge bg-success">Configure</span>
+                    </a>
+
+                    <a href="{{ route('admin.payments.index') }}" class="quick-link">
+                        <span><i class="bi bi-calendar-check me-2"></i> Lesson Bookings & Booking Management</span>
+                        <span class="badge bg-success">Open</span>
+                    </a>
+
+                    <a href="{{ route('admin.reschedule-fee-bands.index') }}" class="quick-link">
+                        <span><i class="bi bi-cash-coin me-2"></i> Rescheduling Fee Bands</span>
+                        <span class="badge bg-success">Configure</span>
+                    </a>
+
+                    <a href="{{ route('admin.reschedules.index') }}" class="quick-link">
+                        <span><i class="bi bi-calendar2-range me-2"></i> Rescheduling Requests</span>
+                        <span class="badge bg-warning text-dark">Review</span>
+                    </a>
 
                 </div>
             </div>
