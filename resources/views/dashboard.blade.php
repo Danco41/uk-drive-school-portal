@@ -23,6 +23,7 @@
 
         .sidebar {
             width: 250px;
+            height: 100vh;
             min-height: 100vh;
             background: var(--navy);
             color: white;
@@ -31,6 +32,8 @@
             left: 0;
             padding: 25px 18px;
             z-index: 100;
+            overflow-y: auto;
+            box-sizing: border-box;
         }
 
         .brand {
@@ -330,7 +333,7 @@
                 <i class="bi bi-credit-card"></i> Payment Settings
             </a>
 
-            <a href="{{ route('admin.payments.index') }}">
+            <a href="{{ route('admin.bookings.index') }}">
                 <i class="bi bi-calendar-check"></i> Lesson Bookings
             </a>
 
@@ -701,9 +704,8 @@
                         <span class="badge bg-success">Configure</span>
                     </a>
 
-                    <a href="{{ route('admin.payments.index') }}" class="quick-link">
+                    <a href="{{ route('admin.bookings.index') }}" class="quick-link">
                         <span><i class="bi bi-calendar-check me-2"></i> Lesson Bookings & Booking Management</span>
-                        <span class="badge bg-success">Open</span>
                     </a>
 
                     <a href="{{ route('admin.reschedule-fee-bands.index') }}" class="quick-link">

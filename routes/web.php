@@ -21,6 +21,8 @@ use App\Http\Controllers\Admin\PaymentVerificationController;
 use App\Http\Controllers\Admin\RescheduleFeeBandController;
 use App\Http\Controllers\Admin\RescheduleVerificationController;
 
+use App\Http\Controllers\Admin\BookingManagementController;
+
 use App\Http\Controllers\Student\BookingController;
 use App\Http\Controllers\Student\BookingHistoryController;
 use App\Http\Controllers\Student\ProfileController;
@@ -36,7 +38,21 @@ use App\Http\Controllers\Instructor\WorkspaceController;
 // ======================================================
 
 Route::get('/', function () {
+
+    if (auth()->check()) {
+        $user = auth()->user();
+
+        return match ($user->role) {
+            'student' => redirect()->route('student.dashboard'),
+            'admin', 'super_admin' => redirect()->route('admin.dashboard'),
+            'instructor' => redirect()->route('instructor.dashboard'),
+            'customer_service' => redirect()->route('customer-service.dashboard'),
+            default => view('home'),
+        };
+    }
+
     return view('home');
+
 })->name('home');
 
 
@@ -76,7 +92,7 @@ Route::middleware('guest')->group(function () {
 // AUTHENTICATED ROUTES
 // ======================================================
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'no-cache'])->group(function () {
 
     Route::post('/logout', [LoginController::class, 'logout'])
         ->name('logout');
@@ -140,6 +156,28 @@ Route::middleware('auth')->group(function () {
         return app(PaymentSettingController::class)->update($request);
     })->name('admin.payments.settings.update');
 
+
+        // ==================================================
+    // ADMIN LESSON BOOKING MANAGEMENT
+    // ==================================================
+
+    Route::get('/admin/bookings', function (Request $request) {
+        abort_unless(
+            in_array(auth()->user()->role, ['admin', 'super_admin']),
+            403
+        );
+
+        return app(BookingManagementController::class)->index($request);
+    })->name('admin.bookings.index');
+
+    Route::get('/admin/bookings/{booking}', function (Booking $booking) {
+        abort_unless(
+            in_array(auth()->user()->role, ['admin', 'super_admin']),
+            403
+        );
+
+        return app(BookingManagementController::class)->show($booking);
+    })->name('admin.bookings.show');
 
     // ==================================================
     // ADMIN BOOKING PAYMENT VERIFICATION
@@ -284,15 +322,21 @@ Route::middleware('auth')->group(function () {
     // ADMIN RESCHEDULING REQUEST MANAGEMENT
     // ==================================================
 
-    Route::get('/admin/reschedules', function () {
+
+    // View all rescheduling requests
+    Route::get('/admin/reschedules', function (Request $request) {
         abort_unless(
             in_array(auth()->user()->role, ['admin', 'super_admin']),
             403
         );
 
-        return app(RescheduleVerificationController::class)->index();
+        return app(RescheduleVerificationController::class)->index(
+            $request
+        );
     })->name('admin.reschedules.index');
 
+
+    // View a specific rescheduling request
     Route::get('/admin/reschedules/{reschedule}', function (
         RescheduleRequest $reschedule
     ) {
@@ -306,6 +350,8 @@ Route::middleware('auth')->group(function () {
         );
     })->name('admin.reschedules.show');
 
+
+    // Verify rescheduling payment
     Route::post('/admin/reschedules/{reschedule}/verify-payment', function (
         Request $request,
         RescheduleRequest $reschedule
@@ -321,6 +367,8 @@ Route::middleware('auth')->group(function () {
         );
     })->name('admin.reschedules.verify-payment');
 
+
+    // Reject rescheduling payment
     Route::post('/admin/reschedules/{reschedule}/reject-payment', function (
         Request $request,
         RescheduleRequest $reschedule
@@ -336,7 +384,10 @@ Route::middleware('auth')->group(function () {
         );
     })->name('admin.reschedules.reject-payment');
 
+
+    // Approve rescheduling request
     Route::post('/admin/reschedules/{reschedule}/approve', function (
+        Request $request,
         RescheduleRequest $reschedule
     ) {
         abort_unless(
@@ -345,11 +396,14 @@ Route::middleware('auth')->group(function () {
         );
 
         return app(RescheduleVerificationController::class)->approve(
+            $request,
             $reschedule,
             app(\App\Services\InstructorAvailabilityService::class)
         );
     })->name('admin.reschedules.approve');
 
+
+    // Reject rescheduling request
     Route::post('/admin/reschedules/{reschedule}/reject', function (
         Request $request,
         RescheduleRequest $reschedule
