@@ -32,6 +32,24 @@
         .form-label {
             font-weight: 600;
         }
+        .mode-option {
+            border: 1px solid #dee2e6;
+            border-radius: 9px;
+            padding: 15px;
+            height: 100%;
+            cursor: pointer;
+        }
+        .mode-option:has(input:checked) {
+            border-color: #0d6efd;
+            background: #f0f6ff;
+        }
+        .mode-option input {
+            margin-right: 8px;
+        }
+        .mode-option label {
+            cursor: pointer;
+            font-weight: 600;
+        }
     </style>
 </head>
 <body>
@@ -49,11 +67,14 @@
 
     <div class="mb-4">
         <h3><i class="bi bi-credit-card me-2"></i> Payment Settings</h3>
-        <p class="text-muted">Configure the payment instructions students will see when making payments.</p>
+        <p class="text-muted">
+            Configure how students can pay for bookings and rescheduling fees.
+        </p>
     </div>
 
     @if(session('success'))
         <div class="alert alert-success">
+            <i class="bi bi-check-circle me-1"></i>
             {{ session('success') }}
         </div>
     @endif
@@ -75,6 +96,107 @@
             @csrf
             @method('PUT')
 
+            <h5 class="mb-3">
+                <i class="bi bi-sliders me-2"></i>Payment Method Configuration
+            </h5>
+
+            <p class="text-muted small">
+                Select which payment methods students can use.
+            </p>
+
+            @php
+                $selectedMode = old('payment_mode', $settings->payment_mode ?? 'manual_only');
+            @endphp
+
+            <div class="row g-3 mb-4">
+
+                <div class="col-md-6">
+                    <div class="mode-option">
+                        <input
+                            type="radio"
+                            name="payment_mode"
+                            id="manual_only"
+                            value="manual_only"
+                            {{ $selectedMode === 'manual_only' ? 'checked' : '' }}
+                        >
+                        <label for="manual_only">
+                            <i class="bi bi-bank me-1"></i> Manual Bank Transfer Only
+                        </label>
+                        <div class="form-text mt-2">
+                            Students pay directly into the school's bank account.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="mode-option">
+                        <input
+                            type="radio"
+                            name="payment_mode"
+                            id="online_only"
+                            value="online_only"
+                            {{ $selectedMode === 'online_only' ? 'checked' : '' }}
+                        >
+                        <label for="online_only">
+                            <i class="bi bi-credit-card me-1"></i> Online Payment Only
+                        </label>
+                        <div class="form-text mt-2">
+                            Students pay through an integrated online payment gateway.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="mode-option">
+                        <input
+                            type="radio"
+                            name="payment_mode"
+                            id="both"
+                            value="both"
+                            {{ $selectedMode === 'both' ? 'checked' : '' }}
+                        >
+                        <label for="both">
+                            <i class="bi bi-arrow-left-right me-1"></i> Both Payment Methods
+                        </label>
+                        <div class="form-text mt-2">
+                            Students can choose bank transfer or online payment.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="mode-option">
+                        <input
+                            type="radio"
+                            name="payment_mode"
+                            id="disabled"
+                            value="disabled"
+                            {{ $selectedMode === 'disabled' ? 'checked' : '' }}
+                        >
+                        <label for="disabled">
+                            <i class="bi bi-pause-circle me-1"></i> Disable New Payments
+                        </label>
+                        <div class="form-text mt-2">
+                            Temporarily prevent students from initiating new payments.
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="alert alert-info small">
+                <i class="bi bi-info-circle me-1"></i>
+                Online payments will only become available after a payment gateway
+                has been configured and verified. Selecting an online mode does
+                not activate an unconfigured gateway.
+            </div>
+
+            <hr>
+
+            <h5 class="mb-3">
+                <i class="bi bi-bank me-2"></i>Bank Account Details
+            </h5>
+
             <div class="form-check form-switch mb-4">
                 <input
                     class="form-check-input"
@@ -88,75 +210,113 @@
                     Enable Manual Bank Transfer
                 </label>
                 <div class="form-text">
-                    Students can access bank transfer instructions when this option is enabled.
+                    This switch controls whether manual bank transfer can be offered
+                    when the selected payment mode permits it.
                 </div>
             </div>
-
-            <hr>
-
-            <h5 class="mb-3">Bank Account Details</h5>
 
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label class="form-label">Bank Name</label>
-                    <input type="text" name="bank_name" class="form-control"
+                    <input
+                        type="text"
+                        name="bank_name"
+                        class="form-control"
                         value="{{ old('bank_name', $settings->bank_name) }}"
-                        placeholder="Enter bank name">
+                        placeholder="Enter bank name"
+                    >
                 </div>
 
                 <div class="col-md-6 mb-3">
                     <label class="form-label">Account Name</label>
-                    <input type="text" name="account_name" class="form-control"
+                    <input
+                        type="text"
+                        name="account_name"
+                        class="form-control"
                         value="{{ old('account_name', $settings->account_name) }}"
-                        placeholder="Enter account name">
+                        placeholder="Enter account name"
+                    >
                 </div>
 
                 <div class="col-md-6 mb-3">
                     <label class="form-label">Account Number</label>
-                    <input type="text" name="account_number" class="form-control"
+                    <input
+                        type="text"
+                        name="account_number"
+                        class="form-control"
                         value="{{ old('account_number', $settings->account_number) }}"
-                        placeholder="Enter account number">
+                        placeholder="Enter account number"
+                    >
                 </div>
 
                 <div class="col-md-6 mb-3">
                     <label class="form-label">Sort Code (Optional)</label>
-                    <input type="text" name="sort_code" class="form-control"
+                    <input
+                        type="text"
+                        name="sort_code"
+                        class="form-control"
                         value="{{ old('sort_code', $settings->sort_code) }}"
-                        placeholder="Enter sort code">
+                        placeholder="Enter sort code"
+                    >
                 </div>
             </div>
 
             <hr>
 
-            <h5 class="mb-3">Payment Contact</h5>
+            <h5 class="mb-3">
+                <i class="bi bi-whatsapp me-2"></i>Payment Contact
+            </h5>
 
             <div class="mb-3">
                 <label class="form-label">WhatsApp Number</label>
-                <input type="text" name="whatsapp_number" class="form-control"
+                <input
+                    type="text"
+                    name="whatsapp_number"
+                    class="form-control"
                     value="{{ old('whatsapp_number', $settings->whatsapp_number) }}"
-                    placeholder="Include country code, e.g. 447700900000">
+                    placeholder="Include country code, e.g. 447700900000"
+                >
                 <div class="form-text">
-                    Students will use this number to send their payment receipts.
+                    Students can use this number to send their bank transfer receipts.
                 </div>
             </div>
 
             <div class="mb-3">
                 <label class="form-label">Additional Payment Instructions</label>
-                <textarea name="payment_instructions" class="form-control" rows="4"
-                    placeholder="Enter instructions for students">{{ old('payment_instructions', $settings->payment_instructions) }}</textarea>
+                <textarea
+                    name="payment_instructions"
+                    class="form-control"
+                    rows="4"
+                    placeholder="Enter instructions for students"
+                >{{ old('payment_instructions', $settings->payment_instructions) }}</textarea>
             </div>
 
             <hr>
 
-            <h5 class="mb-3">Currency</h5>
+            <h5 class="mb-3">
+                <i class="bi bi-currency-pound me-2"></i>Currency
+            </h5>
 
             <div class="mb-4">
                 <label class="form-label">Payment Currency</label>
                 <select name="currency" class="form-select">
-                    <option value="GBP" selected>GBP - British Pound</option>
+                    <option value="GBP" {{ old('currency', $settings->currency) === 'GBP' ? 'selected' : '' }}>
+                        GBP - British Pound
+                    </option>
+                    <option value="NGN" {{ old('currency', $settings->currency) === 'NGN' ? 'selected' : '' }}>
+                        NGN - Nigerian Naira
+                    </option>
+                    <option value="USD" {{ old('currency', $settings->currency) === 'USD' ? 'selected' : '' }}>
+                        USD - US Dollar
+                    </option>
+                    <option value="EUR" {{ old('currency', $settings->currency) === 'EUR' ? 'selected' : '' }}>
+                        EUR - Euro
+                    </option>
                 </select>
                 <div class="form-text">
-                    GBP is currently used by the booking pricing system.
+                    The current booking pricing system is configured around GBP.
+                    Other currencies must not be activated until pricing and
+                    gateway currency support have been verified.
                 </div>
             </div>
 

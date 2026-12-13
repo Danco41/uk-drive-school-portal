@@ -85,58 +85,79 @@ class BookingController extends Controller
 
         return redirect()
             ->route('student.bookings.payment', $booking)
-            ->with('success', 'Your booking has been created. Please complete payment within 15 minutes.');
+            ->with(
+                'success',
+                'Your booking has been created. Please complete payment within 15 minutes.'
+            );
     }
 
     public function payment(Request $request, Booking $booking)
     {
-        // Students may only access their own bookings.
         abort_unless(
             $booking->student_id === $request->user()->id,
             403
         );
 
-        // Already-paid bookings should go to their booking details.
         if ($booking->payment_status === 'paid') {
             return redirect()->route('student.bookings.show', $booking);
         }
 
-        // Only pending payments can proceed.
         abort_unless(
             $booking->payment_status === 'pending',
             403,
             'This booking is not awaiting payment.'
         );
 
-        // Check the 15-minute booking payment hold.
         if (
             $booking->hold_expires_at &&
             $booking->hold_expires_at->isPast()
         ) {
             return redirect()
                 ->route('student.bookings.show', $booking)
-                ->with('error', 'Your payment period has expired. Please contact the school for assistance.');
+                ->with(
+                    'error',
+                    'Your payment period has expired. Please contact the school for assistance.'
+                );
         }
 
         $settings = PaymentSetting::first();
 
         abort_unless(
-            $settings &&
-            $settings->manual_bank_transfer_enabled,
+            $settings,
             503,
-            'Manual bank transfer is currently unavailable. Please contact the school.'
+            'Payment settings are currently unavailable. Please contact the school.'
         );
 
-        // Do not display payment instructions in a different currency.
-        abort_unless(
-            strtoupper($settings->currency) === strtoupper($booking->currency),
+        abort_if(
+            $settings->payment_mode === PaymentSetting::MODE_DISABLED,
             503,
-            'The payment currency configuration does not match this booking. Please contact the school.'
+            'Online and manual payments are currently disabled. Please contact the school.'
         );
+
+        $manualPaymentAvailable = $settings->allowsManualPayment();
+
+        // Stripe is not yet configured. Do not offer online checkout.
+        $onlinePaymentAvailable = false;
+
+        abort_unless(
+            $manualPaymentAvailable || $onlinePaymentAvailable,
+            503,
+            'No payment method is currently available. Please contact the school.'
+        );
+
+        if ($manualPaymentAvailable) {
+            abort_unless(
+                strtoupper($settings->currency) === strtoupper($booking->currency),
+                503,
+                'The payment currency configuration does not match this booking. Please contact the school.'
+            );
+        }
 
         return view('student.bookings.payment', compact(
             'booking',
-            'settings'
+            'settings',
+            'manualPaymentAvailable',
+            'onlinePaymentAvailable'
         ));
     }
 }

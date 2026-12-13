@@ -103,10 +103,16 @@
         </div>
     @endif
 
+    @if(session('error'))
+        <div class="alert alert-danger">
+            {{ session('error') }}
+        </div>
+    @endif
+
     <div class="mb-4">
         <h3><i class="bi bi-credit-card me-2"></i> Complete Your Payment</h3>
         <p class="text-muted">
-            Follow the instructions below to pay for your driving lessons.
+            Follow the available payment instructions below.
         </p>
     </div>
 
@@ -123,113 +129,127 @@
         </p>
     </div>
 
-    <div class="payment-card">
-
-        <h5 class="mb-3">
-            <i class="bi bi-bank me-2"></i> Bank Transfer Details
-        </h5>
-
-        <div class="detail-row">
-            <span class="text-muted">Bank Name</span>
-            <span class="detail-value">{{ $settings->bank_name }}</span>
-        </div>
-
-        <div class="detail-row">
-            <span class="text-muted">Account Name</span>
-            <span class="detail-value">{{ $settings->account_name }}</span>
-        </div>
-
-        <div class="detail-row">
-            <span class="text-muted">Account Number</span>
-            <span class="detail-value">{{ $settings->account_number }}</span>
-        </div>
-
-        @if($settings->sort_code)
-            <div class="detail-row">
-                <span class="text-muted">Sort Code</span>
-                <span class="detail-value">{{ $settings->sort_code }}</span>
-            </div>
-        @endif
-
-        <div class="detail-row">
-            <span class="text-muted">Payment Amount</span>
-            <span class="detail-value">
-                {{ $booking->currency }}
-                {{ number_format((float) $booking->total_amount, 2) }}
-            </span>
-        </div>
-
-    </div>
-
-    <div class="payment-card">
-
-        <h5 class="mb-3">
-            <i class="bi bi-receipt me-2"></i> Payment Reference
-        </h5>
-
-        <p class="text-muted">
-            Use this booking reference when making your bank transfer.
-        </p>
-
-        <div class="reference">
-            BOOKING-{{ $booking->id }}
-        </div>
-
-        <button
-            type="button"
-            class="btn btn-outline-primary btn-sm w-100 mt-3"
-            onclick="copyReference()">
-            <i class="bi bi-clipboard me-1"></i> Copy Reference
-        </button>
-
-    </div>
-
-    @if($settings->payment_instructions)
+    @if($onlinePaymentAvailable)
         <div class="payment-card">
-            <h5>Additional Instructions</h5>
-            <p class="mb-0" style="white-space: pre-line;">{{ $settings->payment_instructions }}</p>
+            <h5><i class="bi bi-credit-card-2-front me-2"></i> Online Payment</h5>
+            <div class="alert alert-info mb-0">
+                Online payment is not yet available. Please use another
+                available payment method.
+            </div>
         </div>
     @endif
 
-    <div class="payment-card">
+    @if($manualPaymentAvailable)
 
-        <h5 class="mb-3">
-            <i class="bi bi-whatsapp text-success me-2"></i>
-            Submit Your Payment Receipt
-        </h5>
+        <div class="payment-card">
 
-        <p>
-            After making your transfer, send your payment receipt to the school
-            through WhatsApp. Include your booking reference.
-        </p>
+            <h5 class="mb-3">
+                <i class="bi bi-bank me-2"></i> Bank Transfer Details
+            </h5>
 
-        @php
-            $whatsappNumber = preg_replace('/\D/', '', $settings->whatsapp_number);
+            <div class="detail-row">
+                <span class="text-muted">Bank Name</span>
+                <span class="detail-value">{{ $settings->bank_name }}</span>
+            </div>
 
-            $whatsappMessage = "Hello, I have made payment for my driving lesson booking.\n"
-                . "Booking Reference: BOOKING-" . $booking->id . "\n"
-                . "Amount: " . $booking->currency . " "
-                . number_format((float) $booking->total_amount, 2)
-                . "\nPlease find my payment receipt attached.";
-        @endphp
+            <div class="detail-row">
+                <span class="text-muted">Account Name</span>
+                <span class="detail-value">{{ $settings->account_name }}</span>
+            </div>
 
-        <a
-            href="https://wa.me/{{ $whatsappNumber }}?text={{ rawurlencode($whatsappMessage) }}"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="btn btn-success btn-lg w-100">
-            <i class="bi bi-whatsapp me-2"></i>
-            Send Receipt via WhatsApp
-        </a>
+            <div class="detail-row">
+                <span class="text-muted">Account Number</span>
+                <span class="detail-value">{{ $settings->account_number }}</span>
+            </div>
 
-        <div class="alert alert-warning mt-3 mb-0">
-            <strong>Important:</strong>
-            Sending a receipt does not automatically confirm payment.
-            Your booking will only be confirmed after the school administrator
-            verifies and approves your payment.
+            @if($settings->sort_code)
+                <div class="detail-row">
+                    <span class="text-muted">Sort Code</span>
+                    <span class="detail-value">{{ $settings->sort_code }}</span>
+                </div>
+            @endif
+
+            <div class="detail-row">
+                <span class="text-muted">Payment Amount</span>
+                <span class="detail-value">
+                    {{ $booking->currency }}
+                    {{ number_format((float) $booking->total_amount, 2) }}
+                </span>
+            </div>
+
         </div>
 
-    </div>
+        <div class="payment-card">
+
+            <h5 class="mb-3">
+                <i class="bi bi-receipt me-2"></i> Payment Reference
+            </h5>
+
+            <p class="text-muted">
+                Use this booking reference when making your bank transfer.
+            </p>
+
+            <div class="reference">
+                BOOKING-{{ $booking->id }}
+            </div>
+
+            <button
+                type="button"
+                class="btn btn-outline-primary btn-sm w-100 mt-3"
+                onclick="copyReference()">
+                <i class="bi bi-clipboard me-1"></i> Copy Reference
+            </button>
+
+        </div>
+
+        @if($settings->payment_instructions)
+            <div class="payment-card">
+                <h5>Additional Instructions</h5>
+                <p class="mb-0" style="white-space: pre-line;">{{ $settings->payment_instructions }}</p>
+            </div>
+        @endif
+
+        <div class="payment-card">
+
+            <h5 class="mb-3">
+                <i class="bi bi-whatsapp text-success me-2"></i>
+                Submit Your Payment Receipt
+            </h5>
+
+            <p>
+                After making your transfer, send your payment receipt to the
+                school through WhatsApp. Include your booking reference.
+            </p>
+
+            @php
+                $whatsappNumber = preg_replace('/\D/', '', $settings->whatsapp_number);
+
+                $whatsappMessage = "Hello, I have made payment for my driving lesson booking.\n"
+                    . "Booking Reference: BOOKING-" . $booking->id . "\n"
+                    . "Amount: " . $booking->currency . " "
+                    . number_format((float) $booking->total_amount, 2)
+                    . "\nPlease find my payment receipt attached.";
+            @endphp
+
+            <a
+                href="https://wa.me/{{ $whatsappNumber }}?text={{ rawurlencode($whatsappMessage) }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-success btn-lg w-100">
+                <i class="bi bi-whatsapp me-2"></i>
+                Send Receipt via WhatsApp
+            </a>
+
+            <div class="alert alert-warning mt-3 mb-0">
+                <strong>Important:</strong>
+                Sending a receipt does not automatically confirm payment.
+                Your booking will only be confirmed after the school
+                administrator verifies and approves your payment.
+            </div>
+
+        </div>
+
+    @endif
 
     <div class="text-center mb-4">
         <a href="{{ route('student.bookings.show', $booking) }}"
