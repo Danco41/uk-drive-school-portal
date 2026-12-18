@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#102a43">
     <title>{{ auth()->user()->role === 'student' ? 'Student Dashboard' : 'Dashboard' }} | UK Drive School</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -13,27 +14,34 @@
             --navy: #102a43;
             --blue: #1769aa;
             --light: #f4f7fb;
+            --sidebar-width: 250px;
+        }
+
+        * {
+            box-sizing: border-box;
         }
 
         body {
             background: var(--light);
             font-family: Arial, sans-serif;
             color: #263445;
+            margin: 0;
+            overflow-x: hidden;
         }
 
+        /* Desktop sidebar */
         .sidebar {
-            width: 250px;
+            width: var(--sidebar-width);
             height: 100vh;
-            min-height: 100vh;
             background: var(--navy);
             color: white;
             position: fixed;
             top: 0;
             left: 0;
             padding: 25px 18px;
-            z-index: 100;
+            z-index: 1050;
             overflow-y: auto;
-            box-sizing: border-box;
+            transition: transform .3s ease;
         }
 
         .brand {
@@ -41,6 +49,7 @@
             font-weight: 800;
             letter-spacing: 1px;
             margin-bottom: 35px;
+            white-space: nowrap;
         }
 
         .sidebar a {
@@ -50,11 +59,12 @@
             padding: 13px 14px;
             border-radius: 8px;
             margin-bottom: 7px;
+            transition: background .2s ease;
         }
 
         .sidebar a.active,
         .sidebar a:hover {
-            background: #1769aa;
+            background: var(--blue);
             color: white;
         }
 
@@ -62,9 +72,11 @@
             margin-right: 10px;
         }
 
+        /* Main content */
         .main {
-            margin-left: 250px;
+            margin-left: var(--sidebar-width);
             padding: 30px;
+            min-width: 0;
         }
 
         .topbar {
@@ -75,16 +87,37 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 15px;
             box-shadow: 0 2px 12px rgba(0,0,0,.04);
         }
 
-        .stat-card, .content-card {
+        .mobile-menu-toggle {
+            display: none;
+            border: none;
+            background: var(--navy);
+            color: white;
+            width: 42px;
+            height: 42px;
+            border-radius: 9px;
+            font-size: 21px;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .sidebar-backdrop {
+            display: none;
+        }
+
+        .stat-card,
+        .content-card {
             background: white;
             border: none;
             border-radius: 12px;
             padding: 23px;
             box-shadow: 0 3px 15px rgba(0,0,0,.04);
             height: 100%;
+            min-width: 0;
         }
 
         .stat-icon {
@@ -116,6 +149,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 10px;
             padding: 15px 0;
             border-bottom: 1px solid #edf0f4;
             color: #263445;
@@ -169,6 +203,7 @@
         .profile-line {
             padding: 12px 0;
             border-bottom: 1px solid #edf0f4;
+            overflow-wrap: anywhere;
         }
 
         .profile-line:last-child {
@@ -186,27 +221,146 @@
             color: #aab8c5;
         }
 
-        @media(max-width: 768px) {
+        /* Mobile and tablet navigation */
+        @media (max-width: 768px) {
             .sidebar {
-                width: 100%;
-                min-height: auto;
-                position: relative;
+                width: min(290px, 85vw);
+                height: 100dvh;
+                min-height: 100dvh;
+                position: fixed;
+                top: 0;
+                left: 0;
+                transform: translateX(-105%);
+                z-index: 1055;
+                padding: 24px 17px;
+                box-shadow: 8px 0 30px rgba(0,0,0,.18);
+            }
+
+            body.sidebar-open .sidebar {
+                transform: translateX(0);
+            }
+
+            .sidebar-backdrop {
+                display: block;
+                position: fixed;
+                inset: 0;
+                background: rgba(0,0,0,.5);
+                opacity: 0;
+                visibility: hidden;
+                z-index: 1050;
+                transition: opacity .3s ease, visibility .3s ease;
+            }
+
+            body.sidebar-open .sidebar-backdrop {
+                opacity: 1;
+                visibility: visible;
+            }
+
+            body.sidebar-open {
+                overflow: hidden;
+            }
+
+            .sidebar nav {
+                display: block;
+            }
+
+            .sidebar a {
+                padding: 13px 14px;
+                margin-bottom: 6px;
             }
 
             .main {
                 margin-left: 0;
-                padding: 18px;
+                width: 100%;
+                padding: 16px;
             }
 
-            .sidebar nav {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 5px;
+            .mobile-menu-toggle {
+                display: inline-flex;
             }
 
             .topbar {
-                gap: 15px;
+                padding: 13px;
+                margin-bottom: 22px;
+                align-items: center;
                 flex-wrap: wrap;
+            }
+
+            .topbar-heading {
+                flex: 1;
+                min-width: 0;
+            }
+
+            .topbar-heading h5 {
+                font-size: 16px;
+            }
+
+            .topbar-account {
+                width: 100%;
+                justify-content: space-between;
+                border-top: 1px solid #edf0f4;
+                padding-top: 12px;
+            }
+
+            .stat-card,
+            .content-card {
+                padding: 19px;
+            }
+
+            .welcome-banner {
+                padding: 23px 19px;
+            }
+
+            .welcome-banner h3 {
+                font-size: 22px;
+            }
+
+            .stat-number {
+                font-size: 26px;
+            }
+
+            .section-title {
+                font-size: 17px;
+            }
+
+            .main > .row {
+                margin-left: 0;
+                margin-right: 0;
+            }
+        }
+
+        @media (max-width: 400px) {
+            .main {
+                padding: 12px;
+            }
+
+            .topbar {
+                padding: 11px;
+            }
+
+            .stat-card,
+            .content-card {
+                padding: 16px;
+            }
+
+            .welcome-banner {
+                padding: 20px 16px;
+            }
+
+            .welcome-banner .btn {
+                width: 100%;
+            }
+
+            .booking-item .d-flex {
+                flex-wrap: wrap;
+            }
+
+            .topbar-account {
+                gap: 10px !important;
+            }
+
+            .topbar-account form button {
+                white-space: nowrap;
             }
         }
     </style>
@@ -274,7 +428,9 @@
     }
 @endphp
 
-<aside class="sidebar">
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+<aside class="sidebar" id="mainSidebar">
 
     <div class="brand">
         <i class="bi bi-car-front-fill"></i> UK DRIVE SCHOOL
@@ -366,14 +522,29 @@
 
     <div class="topbar">
 
-        <div>
-            <h5 class="mb-1 fw-bold">
-                {{ $isAdmin ? 'Administrator Dashboard' : ($isStudent ? 'Student Dashboard' : 'My Dashboard') }}
-            </h5>
-            <small class="text-muted">UK Drive School Portal</small>
+        <div class="d-flex align-items-center gap-3 topbar-heading">
+
+            <button
+                type="button"
+                class="mobile-menu-toggle"
+                id="mobileMenuToggle"
+                aria-label="Open navigation menu"
+                aria-controls="mainSidebar"
+                aria-expanded="false"
+            >
+                <i class="bi bi-list"></i>
+            </button>
+
+            <div>
+                <h5 class="mb-1 fw-bold">
+                    {{ $isAdmin ? 'Administrator Dashboard' : ($isStudent ? 'Student Dashboard' : 'My Dashboard') }}
+                </h5>
+                <small class="text-muted">UK Drive School Portal</small>
+            </div>
+
         </div>
 
-        <div class="d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3 topbar-account">
 
             <div class="text-end">
                 <strong>{{ $currentUser->name }}</strong><br>
@@ -761,6 +932,70 @@
     </footer>
 
 </main>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const toggle = document.getElementById('mobileMenuToggle');
+        const backdrop = document.getElementById('sidebarBackdrop');
+        const sidebar = document.getElementById('mainSidebar');
+
+        function closeSidebar() {
+            document.body.classList.remove('sidebar-open');
+
+            if (toggle) {
+                toggle.setAttribute('aria-expanded', 'false');
+                toggle.setAttribute('aria-label', 'Open navigation menu');
+                toggle.innerHTML = '<i class="bi bi-list"></i>';
+            }
+        }
+
+        function openSidebar() {
+            document.body.classList.add('sidebar-open');
+
+            if (toggle) {
+                toggle.setAttribute('aria-expanded', 'true');
+                toggle.setAttribute('aria-label', 'Close navigation menu');
+                toggle.innerHTML = '<i class="bi bi-x-lg"></i>';
+            }
+        }
+
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                if (document.body.classList.contains('sidebar-open')) {
+                    closeSidebar();
+                } else {
+                    openSidebar();
+                }
+            });
+        }
+
+        if (backdrop) {
+            backdrop.addEventListener('click', closeSidebar);
+        }
+
+        if (sidebar) {
+            sidebar.querySelectorAll('a').forEach(function (link) {
+                link.addEventListener('click', function () {
+                    if (window.innerWidth <= 768) {
+                        closeSidebar();
+                    }
+                });
+            });
+        }
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                closeSidebar();
+            }
+        });
+
+        window.addEventListener('resize', function () {
+            if (window.innerWidth > 768) {
+                closeSidebar();
+            }
+        });
+    });
+</script>
 
 </body>
 </html>
