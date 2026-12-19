@@ -25,3 +25,10 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+ echo # Local backups and temporary files echo /backups/ echo *.backup echo *.demo-backup echo *.calendar-backup echo /manual_bank_transfer_enabled
+# Local backups and temporary files
+/backups/
+*.backup
+*.demo-backup
+*.calendar-backup
+/manual_bank_transfer_enabled

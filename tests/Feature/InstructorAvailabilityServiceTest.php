@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\BookingSession;
-use App\Models\InstructorAvailability;
 use App\Models\InstructorTimeOff;
 use App\Models\LessonType;
 use App\Models\User;
@@ -65,20 +64,23 @@ class InstructorAvailabilityServiceTest extends TestCase
     private function createLessonType(): LessonType
     {
         return LessonType::create([
-            'name' => 'Standard Driving Lesson',
-            'description' => 'Test lesson',
-            'duration_minutes' => 60,
-            'price_gbp' => 40.00,
+            'name' => 'Two-Hour Driving Lesson',
+            'description' => 'Test two-hour lesson',
+            'duration_minutes' => 120,
+            'price_gbp' => 50.00,
             'is_active' => true,
         ]);
     }
 
-    private function addWorkingHours(User $instructor): void
-    {
+    private function addWorkingHours(
+        User $instructor,
+        string $start = '09:00:00',
+        string $end = '17:00:00'
+    ): void {
         $instructor->availabilities()->create([
             'day_of_week' => 1,
-            'start_time' => '09:00:00',
-            'end_time' => '17:00:00',
+            'start_time' => $start,
+            'end_time' => $end,
             'is_active' => true,
         ]);
     }
@@ -88,14 +90,16 @@ class InstructorAvailabilityServiceTest extends TestCase
         string $paymentStatus = 'paid',
         string $bookingStatus = 'confirmed',
         string $decision = 'approved',
-        ?Carbon $holdExpiresAt = null
+        ?Carbon $holdExpiresAt = null,
+        string $start = '10:00:00',
+        string $end = '12:00:00'
     ): BookingSession {
         $booking = Booking::create([
             'student_id' => $this->createStudent()->id,
             'preferred_instructor_id' => $instructor->id,
             'status' => $bookingStatus,
             'payment_status' => $paymentStatus,
-            'total_amount' => 40.00,
+            'total_amount' => 50.00,
             'currency' => 'GBP',
             'hold_expires_at' => $holdExpiresAt,
         ]);
@@ -104,10 +108,10 @@ class InstructorAvailabilityServiceTest extends TestCase
             'booking_id' => $booking->id,
             'lesson_type_id' => $this->createLessonType()->id,
             'instructor_id' => $instructor->id,
-            'starts_at' => '2026-12-14 10:00:00',
-            'ends_at' => '2026-12-14 11:00:00',
-            'duration_minutes' => 60,
-            'price_gbp' => 40.00,
+            'starts_at' => '2026-12-14 ' . $start,
+            'ends_at' => '2026-12-14 ' . $end,
+            'duration_minutes' => 120,
+            'price_gbp' => 50.00,
             'status' => 'confirmed',
             'instructor_decision' => $decision,
         ]);
@@ -122,7 +126,7 @@ class InstructorAvailabilityServiceTest extends TestCase
         $available = $this->availabilityService->isAvailable(
             $instructor,
             Carbon::parse('2026-12-14 18:00:00'),
-            Carbon::parse('2026-12-14 19:00:00')
+            Carbon::parse('2026-12-14 20:00:00')
         );
 
         $this->assertFalse($available);
@@ -147,7 +151,7 @@ class InstructorAvailabilityServiceTest extends TestCase
         $available = $this->availabilityService->isAvailable(
             $instructor,
             Carbon::parse('2026-12-14 10:00:00'),
-            Carbon::parse('2026-12-14 11:00:00')
+            Carbon::parse('2026-12-14 12:00:00')
         );
 
         $this->assertFalse($available);
@@ -163,8 +167,8 @@ class InstructorAvailabilityServiceTest extends TestCase
 
         $available = $this->availabilityService->isAvailable(
             $instructor,
-            Carbon::parse('2026-12-14 10:30:00'),
-            Carbon::parse('2026-12-14 11:30:00')
+            Carbon::parse('2026-12-14 11:00:00'),
+            Carbon::parse('2026-12-14 13:00:00')
         );
 
         $this->assertFalse($available);
@@ -185,8 +189,8 @@ class InstructorAvailabilityServiceTest extends TestCase
 
         $available = $this->availabilityService->isAvailable(
             $instructor,
-            Carbon::parse('2026-12-14 10:00:00'),
-            Carbon::parse('2026-12-14 11:00:00')
+            Carbon::parse('2026-12-14 11:00:00'),
+            Carbon::parse('2026-12-14 13:00:00')
         );
 
         $this->assertTrue($available);
@@ -208,8 +212,123 @@ class InstructorAvailabilityServiceTest extends TestCase
 
         $available = $this->availabilityService->isAvailable(
             $instructor,
+            Carbon::parse('2026-12-14 11:00:00'),
+            Carbon::parse('2026-12-14 13:00:00')
+        );
+
+        $this->assertTrue($available);
+    }
+
+    public function test_booking_that_strands_two_one_hour_gaps_is_rejected(): void
+    {
+        $instructor = $this->createInstructor();
+
+        $this->addWorkingHours(
+            $instructor,
+            '09:00:00',
+            '13:00:00'
+        );
+
+        $available = $this->availabilityService->isAvailable(
+            $instructor,
             Carbon::parse('2026-12-14 10:00:00'),
+            Carbon::parse('2026-12-14 12:00:00')
+        );
+
+        $this->assertFalse($available);
+    }
+
+    public function test_booking_at_start_of_four_hour_working_period_is_allowed(): void
+    {
+        $instructor = $this->createInstructor();
+
+        $this->addWorkingHours(
+            $instructor,
+            '09:00:00',
+            '13:00:00'
+        );
+
+        $available = $this->availabilityService->isAvailable(
+            $instructor,
+            Carbon::parse('2026-12-14 09:00:00'),
             Carbon::parse('2026-12-14 11:00:00')
+        );
+
+        $this->assertTrue($available);
+    }
+
+    public function test_booking_at_end_of_four_hour_working_period_is_allowed(): void
+    {
+        $instructor = $this->createInstructor();
+
+        $this->addWorkingHours(
+            $instructor,
+            '09:00:00',
+            '13:00:00'
+        );
+
+        $available = $this->availabilityService->isAvailable(
+            $instructor,
+            Carbon::parse('2026-12-14 11:00:00'),
+            Carbon::parse('2026-12-14 13:00:00')
+        );
+
+        $this->assertTrue($available);
+    }
+
+    public function test_adjacent_two_hour_bookings_are_allowed(): void
+    {
+        $instructor = $this->createInstructor();
+
+        $this->addWorkingHours(
+            $instructor,
+            '09:00:00',
+            '13:00:00'
+        );
+
+        $this->createExistingSession(
+            $instructor,
+            'paid',
+            'confirmed',
+            'approved',
+            null,
+            '09:00:00',
+            '11:00:00'
+        );
+
+        $available = $this->availabilityService->isAvailable(
+            $instructor,
+            Carbon::parse('2026-12-14 11:00:00'),
+            Carbon::parse('2026-12-14 13:00:00')
+        );
+
+        $this->assertTrue($available);
+    }
+
+    public function test_unrelated_existing_short_gap_does_not_block_booking(): void
+    {
+        $instructor = $this->createInstructor();
+
+        $this->addWorkingHours(
+            $instructor,
+            '09:00:00',
+            '17:00:00'
+        );
+
+        InstructorTimeOff::create([
+            'instructor_id' => $instructor->id,
+            'start_date' => '2026-12-14',
+            'end_date' => '2026-12-14',
+            'start_time' => '09:00:00',
+            'end_time' => '10:00:00',
+            'reason' => 'Existing short unavailable period',
+            'is_active' => true,
+        ]);
+
+        $available = $this->availabilityService->isAvailable(
+            $instructor,
+            Carbon::parse('2026-12-14 13:00:00'),
+            Carbon::parse('2026-12-14 15:00:00')
         );
 
         $this->assertTrue($available);

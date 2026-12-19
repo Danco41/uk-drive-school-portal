@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
+use App\Models\LessonPricingSetting;
 use App\Models\LessonType;
 use App\Models\User;
 use App\Services\BookingService;
@@ -24,6 +25,11 @@ class BookingServiceTest extends TestCase
         Carbon::setTestNow(
             Carbon::parse('2026-12-01 09:00:00')
         );
+
+        LessonPricingSetting::create([
+            'two_hour_price_gbp' => 50.00,
+            'loyalty_discount_percent' => 10.00,
+        ]);
 
         $this->bookingService = app(BookingService::class);
     }
@@ -64,10 +70,10 @@ class BookingServiceTest extends TestCase
     private function createLesson(): LessonType
     {
         return LessonType::create([
-            'name' => 'Standard Driving Lesson',
-            'description' => 'Test lesson',
-            'duration_minutes' => 60,
-            'price_gbp' => 45.00,
+            'name' => 'Two-Hour Driving Lesson',
+            'description' => 'Test two-hour lesson',
+            'duration_minutes' => 120,
+            'price_gbp' => 50.00,
             'is_active' => true,
         ]);
     }
@@ -77,16 +83,16 @@ class BookingServiceTest extends TestCase
         return [
             [
                 'lesson_type_id' => $lesson->id,
-                'starts_at' => '2026-12-14 10:00:00',
+                'starts_at' => '2026-12-14 11:00:00',
                 'student_notes' => 'Please call before arrival.',
             ],
         ];
     }
 
-    public function test_student_can_create_booking_without_instructor_assignment(): void
+    public function test_student_can_create_booking_with_immediate_instructor_assignment(): void
     {
         $student = $this->createUser('student');
-        $this->createInstructorWithAvailability();
+        $instructor = $this->createInstructorWithAvailability();
         $lesson = $this->createLesson();
 
         $booking = $this->bookingService->createBooking(
@@ -97,48 +103,43 @@ class BookingServiceTest extends TestCase
         $this->assertInstanceOf(Booking::class, $booking);
         $this->assertEquals('awaiting_payment', $booking->status);
         $this->assertEquals('pending', $booking->payment_status);
-        $this->assertEquals('45.00', $booking->total_amount);
+        $this->assertEquals('50.00', $booking->total_amount);
         $this->assertEquals('GBP', $booking->currency);
 
-        $this->assertNull(
-            $booking->sessions->first()->instructor_id
-        );
+        $session = $booking->sessions->first();
 
-        $this->assertEquals(
-            'awaiting_payment',
-            $booking->sessions->first()->status
-        );
-
+        $this->assertNotNull($session->instructor_id);
+        $this->assertEquals($instructor->id, $session->instructor_id);
+        $this->assertEquals('awaiting_payment', $session->status);
         $this->assertNotNull($booking->hold_expires_at);
 
         $this->assertEquals(
-            '2026-12-14 11:00:00',
-            $booking->sessions->first()->ends_at->format('Y-m-d H:i:s')
+            '2026-12-14 13:00:00',
+            $session->ends_at->format('Y-m-d H:i:s')
         );
+
+        $this->assertEquals('50.00', $session->price_gbp);
     }
 
-    public function test_booking_can_be_created_when_no_instructor_is_available(): void
+    public function test_booking_fails_when_no_instructor_is_available(): void
     {
         $student = $this->createUser('student');
         $lesson = $this->createLesson();
 
-        $booking = $this->bookingService->createBooking(
-            $student,
-            $this->sessionData($lesson)
-        );
+        $this->expectException(ValidationException::class);
 
-        $this->assertDatabaseHas('bookings', [
-            'id' => $booking->id,
-            'student_id' => $student->id,
-            'payment_status' => 'pending',
-        ]);
-
-        $this->assertNull(
-            $booking->sessions->first()->instructor_id
-        );
+        try {
+            $this->bookingService->createBooking(
+                $student,
+                $this->sessionData($lesson)
+            );
+        } finally {
+            $this->assertDatabaseCount('bookings', 0);
+            $this->assertDatabaseCount('booking_sessions', 0);
+        }
     }
 
-    public function test_preferred_instructor_is_saved_without_immediate_assignment(): void
+    public function test_preferred_instructor_is_assigned_immediately(): void
     {
         $student = $this->createUser('student');
         $instructor = $this->createInstructorWithAvailability();
@@ -157,7 +158,8 @@ class BookingServiceTest extends TestCase
             $booking->preferred_instructor_id
         );
 
-        $this->assertNull(
+        $this->assertEquals(
+            $instructor->id,
             $booking->sessions->first()->instructor_id
         );
     }
@@ -193,30 +195,42 @@ class BookingServiceTest extends TestCase
         );
     }
 
-    public function test_booking_fails_when_lesson_type_is_inactive(): void
+    public function test_inactive_canonical_lesson_type_is_reactivated_for_booking(): void
     {
         $student = $this->createUser('student');
+        $instructor = $this->createInstructorWithAvailability();
+
         $lesson = $this->createLesson();
 
         $lesson->update([
             'is_active' => false,
         ]);
 
-        $this->expectException(ValidationException::class);
-
-        $this->bookingService->createBooking(
+        $booking = $this->bookingService->createBooking(
             $student,
             $this->sessionData($lesson)
         );
+
+        $lesson->refresh();
+
+        $this->assertTrue((bool) $lesson->is_active);
+        $this->assertEquals(
+            $instructor->id,
+            $booking->sessions->first()->instructor_id
+        );
+
+        $this->assertDatabaseCount('bookings', 1);
+        $this->assertDatabaseCount('booking_sessions', 1);
     }
 
     public function test_booking_fails_when_lesson_date_is_in_the_past(): void
     {
         $student = $this->createUser('student');
+        $this->createInstructorWithAvailability();
         $lesson = $this->createLesson();
 
         $sessions = $this->sessionData($lesson);
-        $sessions[0]['starts_at'] = '2026-11-30 10:00:00';
+        $sessions[0]['starts_at'] = '2026-11-30 11:00:00';
 
         $this->expectException(ValidationException::class);
 
@@ -229,6 +243,7 @@ class BookingServiceTest extends TestCase
     public function test_booking_fails_when_lesson_crosses_midnight(): void
     {
         $student = $this->createUser('student');
+        $this->createInstructorWithAvailability();
         $lesson = $this->createLesson();
 
         $sessions = $this->sessionData($lesson);
@@ -245,7 +260,7 @@ class BookingServiceTest extends TestCase
     public function test_inactive_preferred_instructor_is_rejected(): void
     {
         $student = $this->createUser('student');
-        $instructor = $this->createUser('instructor');
+        $instructor = $this->createInstructorWithAvailability();
 
         $instructor->forceFill([
             'is_active' => false,
@@ -280,16 +295,17 @@ class BookingServiceTest extends TestCase
     public function test_overlapping_sessions_in_same_booking_are_rejected(): void
     {
         $student = $this->createUser('student');
+        $this->createInstructorWithAvailability();
         $lesson = $this->createLesson();
 
         $sessions = [
             [
                 'lesson_type_id' => $lesson->id,
-                'starts_at' => '2026-12-14 10:00:00',
+                'starts_at' => '2026-12-14 09:00:00',
             ],
             [
                 'lesson_type_id' => $lesson->id,
-                'starts_at' => '2026-12-14 10:30:00',
+                'starts_at' => '2026-12-14 09:30:00',
             ],
         ];
 
@@ -301,10 +317,7 @@ class BookingServiceTest extends TestCase
 
             $this->fail('Expected overlapping sessions to be rejected.');
         } catch (ValidationException $exception) {
-            $this->assertArrayHasKey(
-                'sessions.1.starts_at',
-                $exception->errors()
-            );
+            $this->assertNotEmpty($exception->errors());
         }
 
         $this->assertDatabaseCount('bookings', 0);
@@ -314,16 +327,17 @@ class BookingServiceTest extends TestCase
     public function test_failed_multi_session_booking_leaves_no_partial_records(): void
     {
         $student = $this->createUser('student');
+        $this->createInstructorWithAvailability();
         $lesson = $this->createLesson();
 
         $sessions = [
             [
                 'lesson_type_id' => $lesson->id,
-                'starts_at' => '2026-12-14 10:00:00',
+                'starts_at' => '2026-12-14 09:00:00',
             ],
             [
                 'lesson_type_id' => $lesson->id,
-                'starts_at' => '2026-12-14 10:30:00',
+                'starts_at' => '2026-12-14 09:30:00',
             ],
         ];
 
@@ -342,19 +356,20 @@ class BookingServiceTest extends TestCase
         $this->assertDatabaseCount('booking_sessions', 0);
     }
 
-    public function test_multiple_non_overlapping_sessions_can_be_created_without_assignments(): void
+    public function test_multiple_non_overlapping_sessions_can_be_created_with_assignments(): void
     {
         $student = $this->createUser('student');
+        $instructor = $this->createInstructorWithAvailability();
         $lesson = $this->createLesson();
 
         $sessions = [
             [
                 'lesson_type_id' => $lesson->id,
-                'starts_at' => '2026-12-14 10:00:00',
+                'starts_at' => '2026-12-14 09:00:00',
             ],
             [
                 'lesson_type_id' => $lesson->id,
-                'starts_at' => '2026-12-14 12:00:00',
+                'starts_at' => '2026-12-14 11:00:00',
             ],
         ];
 
@@ -366,7 +381,11 @@ class BookingServiceTest extends TestCase
         $this->assertCount(2, $booking->sessions);
 
         foreach ($booking->sessions as $session) {
-            $this->assertNull($session->instructor_id);
+            $this->assertEquals($instructor->id, $session->instructor_id);
+            $this->assertEquals(120, $session->duration_minutes);
+            $this->assertEquals('awaiting_payment', $session->status);
         }
+
+        $this->assertEquals('100.00', $booking->total_amount);
     }
 }

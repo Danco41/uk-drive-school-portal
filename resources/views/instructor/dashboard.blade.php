@@ -238,6 +238,10 @@
                     <i class="bi bi-calendar-week"></i> Schedule
                 </a>
 
+                <a href="{{ route('instructor.calendar') }}">
+                    <i class="bi bi-calendar3"></i> Schedule Calendar
+                </a>
+
                 <a href="#availability">
                     <i class="bi bi-clock-history"></i> My Availability
                 </a>

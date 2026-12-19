@@ -16,6 +16,9 @@ class BookingSession extends Model
         'ends_at',
         'duration_minutes',
         'price_gbp',
+        'base_price_gbp',
+        'discount_percent',
+        'discount_amount_gbp',
         'status',
         'instructor_decision',
         'instructor_responded_at',
@@ -31,6 +34,9 @@ class BookingSession extends Model
             'instructor_responded_at' => 'datetime',
             'duration_minutes' => 'integer',
             'price_gbp' => 'decimal:2',
+            'base_price_gbp' => 'decimal:2',
+            'discount_percent' => 'decimal:2',
+            'discount_amount_gbp' => 'decimal:2',
         ];
     }
 
@@ -51,9 +57,6 @@ class BookingSession extends Model
 
     public function rescheduleRequests(): HasMany
     {
-        return $this->hasMany(
-            RescheduleRequest::class,
-            'booking_session_id'
-        );
+        return $this->hasMany(RescheduleRequest::class);
     }
 }

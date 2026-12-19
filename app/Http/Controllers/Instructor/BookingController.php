@@ -19,27 +19,52 @@ class BookingController extends Controller
             403
         );
 
+        // Include paid lessons and active unpaid reservations.
         $baseQuery = BookingSession::query()
             ->where('instructor_id', $instructor->id)
+            ->whereHas('booking', function ($query) {
+                $query->where(function ($status) {
+                    $status->where('payment_status', 'paid')
+                        ->orWhere(function ($pending) {
+                            $pending
+                                ->where('payment_status', 'pending')
+                                ->where('status', 'awaiting_payment')
+                                ->where('hold_expires_at', '>', now());
+                        });
+                });
+            })
+            ->whereNotIn('status', [
+                'payment_rejected',
+                'cancelled',
+                'rejected',
+            ]);
+
+        $assignedCount = (clone $baseQuery)->count();
+
+        $awaitingPaymentCount = (clone $baseQuery)
+            ->whereHas('booking', function ($query) {
+                $query->where('payment_status', 'pending');
+            })
+            ->count();
+
+        $paidQuery = (clone $baseQuery)
             ->whereHas('booking', function ($query) {
                 $query->where('payment_status', 'paid');
             });
 
-        $assignedCount = (clone $baseQuery)->count();
-
-        $pendingCount = (clone $baseQuery)
+        $pendingCount = (clone $paidQuery)
             ->where('instructor_decision', 'pending')
             ->count();
 
-        $approvedCount = (clone $baseQuery)
+        $approvedCount = (clone $paidQuery)
             ->where('instructor_decision', 'approved')
             ->count();
 
-        $rejectedCount = (clone $baseQuery)
+        $rejectedCount = (clone $paidQuery)
             ->where('instructor_decision', 'rejected')
             ->count();
 
-        $upcomingCount = (clone $baseQuery)
+        $upcomingCount = (clone $paidQuery)
             ->where('instructor_decision', 'approved')
             ->where('starts_at', '>=', now())
             ->count();
@@ -49,7 +74,7 @@ class BookingController extends Controller
             ->orderBy('starts_at')
             ->paginate(15);
 
-        $upcomingSessions = (clone $baseQuery)
+        $upcomingSessions = (clone $paidQuery)
             ->with(['booking.student', 'lessonType'])
             ->where('instructor_decision', 'approved')
             ->where('starts_at', '>=', now())
@@ -57,13 +82,11 @@ class BookingController extends Controller
             ->limit(5)
             ->get();
 
-        // Instructor's weekly availability
         $availabilities = $instructor->availabilities()
             ->orderBy('day_of_week')
             ->orderBy('start_time')
             ->get();
 
-        // Instructor's active time-off records
         $timeOffs = $instructor->timeOffs()
             ->where('is_active', true)
             ->orderBy('start_date')
@@ -80,7 +103,8 @@ class BookingController extends Controller
             'upcomingCount',
             'upcomingSessions',
             'availabilities',
-            'timeOffs'
+            'timeOffs',
+            'awaitingPaymentCount'
         ));
     }
 
@@ -112,7 +136,7 @@ class BookingController extends Controller
             abort_unless(
                 $booking->payment_status === 'paid',
                 403,
-                'This booking has not been verified as paid.'
+                'This reservation is awaiting student payment. You cannot approve it yet.'
             );
 
             abort_unless(
@@ -130,7 +154,7 @@ class BookingController extends Controller
 
             return $lockedSession->fresh([
                 'booking.student',
-                'lessonType'
+                'lessonType',
             ]);
         });
 
@@ -188,7 +212,7 @@ class BookingController extends Controller
             abort_unless(
                 $booking->payment_status === 'paid',
                 403,
-                'This booking has not been verified as paid.'
+                'This reservation is awaiting student payment. You cannot reject it yet.'
             );
 
             abort_unless(
@@ -206,7 +230,7 @@ class BookingController extends Controller
 
             return $lockedSession->fresh([
                 'booking.student',
-                'lessonType'
+                'lessonType',
             ]);
         });
 

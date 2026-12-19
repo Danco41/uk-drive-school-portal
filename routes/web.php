@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\InstructorController;
 use App\Http\Controllers\Admin\InstructorAvailabilityController;
 use App\Http\Controllers\Admin\InstructorTimeOffController;
 use App\Http\Controllers\Admin\PaymentSettingController;
+use App\Http\Controllers\Admin\LessonPricingController;
 use App\Http\Controllers\Admin\PaymentVerificationController;
 use App\Http\Controllers\Admin\RescheduleFeeBandController;
 use App\Http\Controllers\Admin\RescheduleVerificationController;
@@ -31,6 +32,7 @@ use App\Http\Controllers\Student\RescheduleController;
 
 use App\Http\Controllers\Instructor\BookingController as InstructorBookingController;
 use App\Http\Controllers\Instructor\WorkspaceController;
+use App\Http\Controllers\ScheduleCalendarController;
 
 
 // ======================================================
@@ -117,6 +119,12 @@ Route::middleware(['auth', 'no-cache'])->group(function () {
         return view('dashboard');
     })->name('admin.dashboard');
 
+    Route::get('/admin/calendar', [
+        ScheduleCalendarController::class,
+        'admin',
+    ])->name('admin.calendar');
+
+
     Route::get('/instructor/dashboard', function () {
         abort_unless(
             auth()->user()->role === 'instructor' &&
@@ -155,6 +163,36 @@ Route::middleware(['auth', 'no-cache'])->group(function () {
 
         return app(PaymentSettingController::class)->update($request);
     })->name('admin.payments.settings.update');
+
+
+
+    // ==================================================
+    // ADMIN LESSON PRICING AND LOYALTY SETTINGS
+    // ==================================================
+
+    Route::get('/admin/lesson-pricing', function () {
+        abort_unless(
+            in_array(auth()->user()->role, ['admin', 'super_admin']),
+            403
+        );
+
+        return app(LessonPricingController::class)->index(
+            app(\App\Services\LessonPricingService::class)
+        );
+    })->name('admin.lesson-pricing.index');
+
+    Route::put('/admin/lesson-pricing', function (Request $request) {
+        abort_unless(
+            auth()->user()->role === 'super_admin',
+            403
+        );
+
+        return app(LessonPricingController::class)->update(
+            $request,
+            app(\App\Services\LessonPricingService::class)
+        );
+    })->name('admin.lesson-pricing.update');
+
 
 
         // ==================================================
@@ -738,6 +776,11 @@ Route::middleware(['auth', 'no-cache'])->group(function () {
         ->name('instructor.')
         ->group(function () {
 
+            Route::get('/calendar', [
+                ScheduleCalendarController::class,
+                'instructor',
+            ])->name('calendar');
+
             Route::get('/bookings', [InstructorBookingController::class, 'index'])
                 ->name('bookings.index');
 
@@ -834,6 +877,9 @@ Route::middleware(['auth', 'no-cache'])->group(function () {
             Route::post('/bookings', [BookingController::class, 'store'])
                 ->name('bookings.store');
 
+            Route::get('/bookings/availability', [BookingController::class, 'availability'])
+                ->name('bookings.availability');
+
             Route::get('/bookings/{booking}/payment', [BookingController::class, 'payment'])
                 ->name('bookings.payment');
 
@@ -842,6 +888,10 @@ Route::middleware(['auth', 'no-cache'])->group(function () {
 
             Route::get('/bookings/{booking}', [BookingHistoryController::class, 'show'])
                 ->name('bookings.show');
+
+
+
+
 
 
             // Lesson Rescheduling

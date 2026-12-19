@@ -66,7 +66,6 @@ class PaymentVerificationController extends Controller
 
             $availableInstructors[$session->id] = collect();
 
-            // Past lessons cannot receive a new instructor assignment.
             if ($startsAt->isPast()) {
                 continue;
             }
@@ -82,7 +81,6 @@ class PaymentVerificationController extends Controller
                 }
             }
 
-            // Keep the preferred instructor at the top when available.
             if ($booking->preferred_instructor_id) {
                 $availableInstructors[$session->id] =
                     $availableInstructors[$session->id]
@@ -101,8 +99,10 @@ class PaymentVerificationController extends Controller
     }
 
     /**
-     * Verify payment independently of booking hold expiry
-     * and instructor availability.
+     * Verify payment.
+     *
+     * Payments received after the reservation deadline are still recorded,
+     * but the expired instructor reservation is never automatically reclaimed.
      */
     public function approve(
         Request $request,
@@ -148,6 +148,11 @@ class PaymentVerificationController extends Controller
                 ]);
             }
 
+            $holdIsActive = $lockedBooking->hold_expires_at !== null
+                && Carbon::parse($lockedBooking->hold_expires_at)->isFuture();
+
+            $assignedInstructors = collect();
+
             $lockedBooking->update([
                 'payment_status' => 'paid',
                 'payment_method' => 'manual_bank_transfer',
@@ -161,8 +166,27 @@ class PaymentVerificationController extends Controller
             ]);
 
             foreach ($sessions as $session) {
-                if (! $session->instructor_id) {
+                if ($holdIsActive && $session->instructor_id) {
+                    // Reservation was still valid when payment was verified.
                     $session->update([
+                        'status' => 'awaiting_instructor_response',
+                        'instructor_decision' => 'pending',
+                        'instructor_responded_at' => null,
+                        'instructor_rejection_reason' => null,
+                    ]);
+
+                    $instructor = User::find($session->instructor_id);
+
+                    if ($instructor) {
+                        $assignedInstructors->push([
+                            'instructor' => $instructor,
+                            'session' => $session,
+                        ]);
+                    }
+                } else {
+                    // Expired reservation: never reclaim the old instructor slot.
+                    $session->update([
+                        'instructor_id' => null,
                         'status' => 'awaiting_assignment',
                         'instructor_decision' => 'pending',
                         'instructor_responded_at' => null,
@@ -174,14 +198,50 @@ class PaymentVerificationController extends Controller
             return [
                 'student' => $lockedBooking->student,
                 'booking_id' => $lockedBooking->id,
+                'hold_was_active' => $holdIsActive,
+                'assigned_instructors' => $assignedInstructors,
             ];
         }, 3);
+
+        foreach ($result['assigned_instructors'] as $assignment) {
+            $session = $assignment['session'];
+            $instructor = $assignment['instructor'];
+
+            $instructor->notify(
+                new BookingUpdateNotification(
+                    'Paid Lesson Ready for Response',
+                    'Payment has been verified for BOOKING-' .
+                    $result['booking_id'] . '. Your reserved ' .
+                    ($session->lessonType?->name ?? 'lesson') .
+                    ' is scheduled for ' .
+                    $session->starts_at->format('d M Y, h:i A') .
+                    '. Please review and respond.',
+                    'booking',
+                    $result['booking_id']
+                )
+            );
+        }
+
+        if ($result['hold_was_active']) {
+            $studentMessage =
+                'Your payment for BOOKING-' . $result['booking_id'] .
+                ' has been verified. Your instructor reservation has been retained and is awaiting instructor response.';
+
+            $successMessage =
+                'Payment verified. Existing instructor reservations have been activated.';
+        } else {
+            $studentMessage =
+                'Your payment for BOOKING-' . $result['booking_id'] .
+                ' has been verified. However, the original reservation expired before payment was confirmed. The school must arrange an alternative lesson time or discuss a refund.';
+
+            $successMessage =
+                'Payment verified, but the original reservation had expired. The instructor slots have been released. Admin must arrange an alternative lesson time or refund.';
+        }
 
         $result['student']?->notify(
             new BookingUpdateNotification(
                 'Payment Verified',
-                'Your payment for BOOKING-' . $result['booking_id'] .
-                ' has been verified. Your booking is paid and is awaiting instructor assignment.',
+                $studentMessage,
                 'payment',
                 $result['booking_id']
             )
@@ -189,10 +249,7 @@ class PaymentVerificationController extends Controller
 
         return redirect()
             ->route('admin.payments.show', $booking)
-            ->with(
-                'success',
-                'Payment verified. The booking is paid and awaiting instructor assignment.'
-            );
+            ->with('success', $successMessage);
     }
 
     /**
@@ -367,6 +424,9 @@ class PaymentVerificationController extends Controller
             $lockedBooking->sessions()->update([
                 'status' => 'payment_rejected',
                 'instructor_id' => null,
+                'instructor_decision' => 'pending',
+                'instructor_responded_at' => null,
+                'instructor_rejection_reason' => null,
             ]);
 
             return [
@@ -390,7 +450,7 @@ class PaymentVerificationController extends Controller
             ->route('admin.payments.index')
             ->with(
                 'success',
-                'Payment rejected. The student has been notified.'
+                'Payment rejected. The student has been notified and instructor reservations have been released.'
             );
     }
 }

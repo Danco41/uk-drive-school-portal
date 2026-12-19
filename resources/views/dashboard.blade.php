@@ -489,8 +489,16 @@
                 <i class="bi bi-credit-card"></i> Payment Settings
             </a>
 
+            <a href="{{ route('admin.lesson-pricing.index') }}">
+                <i class="bi bi-cash-stack"></i> Lesson Pricing & Loyalty
+            </a>
+
             <a href="{{ route('admin.bookings.index') }}">
                 <i class="bi bi-calendar-check"></i> Lesson Bookings
+            </a>
+
+            <a href="{{ route('admin.calendar') }}">
+                <i class="bi bi-calendar-week"></i> School Schedule Calendar
             </a>
 
             <a href="{{ route('admin.reschedule-fee-bands.index') }}">
@@ -875,8 +883,18 @@
                         <span class="badge bg-success">Configure</span>
                     </a>
 
+                    <a href="{{ route('admin.lesson-pricing.index') }}" class="quick-link">
+                        <span><i class="bi bi-cash-stack me-2"></i> Lesson Pricing & Loyalty</span>
+                        <span class="badge bg-success">Manage</span>
+                    </a>
+
                     <a href="{{ route('admin.bookings.index') }}" class="quick-link">
                         <span><i class="bi bi-calendar-check me-2"></i> Lesson Bookings & Booking Management</span>
+                    </a>
+
+                    <a href="{{ route('admin.calendar') }}" class="quick-link">
+                        <span><i class="bi bi-calendar-week me-2"></i> School Schedule Calendar</span>
+                        <span class="badge bg-primary">View</span>
                     </a>
 
                     <a href="{{ route('admin.reschedule-fee-bands.index') }}" class="quick-link">
